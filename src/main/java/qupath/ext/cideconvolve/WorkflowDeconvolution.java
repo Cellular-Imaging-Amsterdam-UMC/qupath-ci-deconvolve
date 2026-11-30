@@ -14,11 +14,16 @@ import java.util.function.*;
 
 public final class WorkflowDeconvolution {
     public static JsonObject configure(QuPathGUI gui, ImageData<BufferedImage> image, JsonObject old) {
+        return configure(gui, gui.getStage(), image, old);
+    }
+
+    public static JsonObject configure(QuPathGUI gui, javafx.stage.Window owner,
+                                       ImageData<BufferedImage> image, JsonObject old) {
         var gson = new Gson();
         var directory = gui.getProject().getPath().getParent();
         var dialog = new CIDeconvolveRunDialog(gui, directory, directory.resolve("ci-workflows/deconvolve-settings"));
         dialog.forWorkflow(old.isEmpty() ? CIDeconvolve.defaultParameters() : gson.fromJson(old, CIDeconvolveParameters.class));
-        return dialog.show().map(request -> gson.toJsonTree(request.getParameters()).getAsJsonObject()).orElse(null);
+        return dialog.show(owner).map(request -> gson.toJsonTree(request.getParameters()).getAsJsonObject()).orElse(null);
     }
 
     public static List<ProjectImageEntry<BufferedImage>> run(QuPathGUI gui, Project<BufferedImage> project,

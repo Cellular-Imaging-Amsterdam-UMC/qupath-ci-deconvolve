@@ -63,9 +63,14 @@ public class CIDeconvolveRunDialog {
     }
 
     public Optional<CIDeconvolveRunRequest> show() {
+        return show(qupath.getStage());
+    }
+
+    Optional<CIDeconvolveRunRequest> show(javafx.stage.Window owner) {
         Dialog<CIDeconvolveRunRequest> dialog = CiUi.dialog();
         dialog.setTitle(TITLE);
-        dialog.initOwner(qupath.getStage());
+        dialog.initOwner(owner);
+        if (owner != qupath.getStage()) dialog.initModality(javafx.stage.Modality.NONE);
         dialog.setResizable(true);
 
         var pane = dialog.getDialogPane();

@@ -25,13 +25,13 @@ public class CIDeconvolveExtension implements QuPathExtension {
         CIDeconvolvePrefs.installPreferenceItems(qupath);
 
         CIDeconvolveCommand command = new CIDeconvolveCommand(qupath);
-        MenuItem run = new MenuItem("Run deconvolution…");
+        MenuItem run = CiUi.item("Run deconvolution…");
         run.setOnAction(e -> command.runDeconvolution());
-        MenuItem validate = new MenuItem("Validate Python environment");
+        MenuItem validate = CiUi.item("Validate Python environment");
         validate.setOnAction(e -> command.validatePythonEnvironment());
-        MenuItem exampleScript = new MenuItem("Open example Groovy script");
+        MenuItem exampleScript = CiUi.item("Open example Groovy script");
         exampleScript.setOnAction(e -> openExampleScript(qupath));
-        MenuItem docs = new MenuItem("Open documentation");
+        MenuItem docs = CiUi.item("Open documentation");
         docs.setOnAction(e -> QuPathGUI.openInBrowser(
                 "https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-deconvolve#readme"));
 

@@ -63,7 +63,7 @@ public class CIDeconvolveRunDialog {
     }
 
     public Optional<CIDeconvolveRunRequest> show() {
-        Dialog<CIDeconvolveRunRequest> dialog = new Dialog<>();
+        Dialog<CIDeconvolveRunRequest> dialog = CiUi.dialog();
         dialog.setTitle(TITLE);
         dialog.initOwner(qupath.getStage());
         dialog.setResizable(true);
@@ -177,14 +177,14 @@ public class CIDeconvolveRunDialog {
     private Node createSettingsContent(Controls controls) {
         controls.refreshSavedSettings();
 
-        Button restore = new Button("Restore");
+        Button restore = CiUi.button("Restore");
         restore.setDisable(!controls.hasLastSettings());
         restore.setOnAction(e -> loadSettings(CIDeconvolveSettingsStore.lastSettingsPath(settingsDirectory), controls));
 
-        Button save = new Button("Save…");
+        Button save = CiUi.button("Save…");
         save.setOnAction(e -> saveSettingsAs(controls));
 
-        Button load = new Button("Load…");
+        Button load = CiUi.button("Load…");
         load.setOnAction(e -> loadSettingsFromFile(controls));
 
         controls.savedSettings.setOnAction(e -> {

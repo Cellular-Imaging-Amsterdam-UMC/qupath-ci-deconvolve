@@ -909,8 +909,8 @@ public class CIDeconvolveCommand {
         logArea.setEditable(false);
         logArea.setWrapText(false);
         logArea.getStyleClass().add("deconvolve-log");
-        Button cancelButton = new Button("Stop");
-        Button closeButton = new Button("Close");
+        Button cancelButton = CiUi.button("Stop");
+        Button closeButton = CiUi.button("Close");
         closeButton.getStyleClass().add("deconvolve-primary");
 
         HBox buttons = new HBox(8, cancelButton, closeButton);

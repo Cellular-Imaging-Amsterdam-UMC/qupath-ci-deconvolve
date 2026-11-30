@@ -49,10 +49,17 @@ public class CIDeconvolveRunDialog {
     private final Path defaultOutputDirectory;
     private final Path settingsDirectory;
 
+    private CIDeconvolveParameters workflowOptions;
+
     public CIDeconvolveRunDialog(QuPathGUI qupath, Path defaultOutputDirectory, Path settingsDirectory) {
         this.qupath = qupath;
         this.defaultOutputDirectory = defaultOutputDirectory;
         this.settingsDirectory = settingsDirectory;
+    }
+
+    void forWorkflow(CIDeconvolveParameters options) {
+        workflowOptions = options;
+        workflowOptions.setRoiMode(CIDeconvolveParameters.ROI_FULL_IMAGE);
     }
 
     public Optional<CIDeconvolveRunRequest> show() {
@@ -68,10 +75,15 @@ public class CIDeconvolveRunDialog {
         pane.setHeader(CIDeconvolveWindowStyle.header(TITLE, subtitle));
         pane.setPrefWidth(790);
 
-        var okButtonType = new ButtonType("Run Deconvolution", ButtonBar.ButtonData.OK_DONE);
+        var okButtonType = new ButtonType(workflowOptions == null ? "Run Deconvolution" : "Save step", ButtonBar.ButtonData.OK_DONE);
         pane.getButtonTypes().addAll(okButtonType, ButtonType.CANCEL);
 
         var controls = new Controls(defaultOutputDirectory, settingsDirectory, availableAnnotationClasses());
+        if (workflowOptions != null) {
+            applyParameters(controls, workflowOptions);
+            controls.selectedObjects.setDisable(true);
+            controls.annotationClassMode.setDisable(true);
+        }
         var advanced = new TitledPane("Advanced settings", createAdvancedContent(controls));
         advanced.setAnimated(false);
         advanced.setExpanded(false);
@@ -100,7 +112,7 @@ public class CIDeconvolveRunDialog {
             if (buttonType != okButtonType)
                 return null;
             var request = readRequest(controls);
-            saveLastSettings(request.getParameters());
+            if (workflowOptions == null) saveLastSettings(request.getParameters());
             return request;
         });
         dialog.setOnShowing(e -> {

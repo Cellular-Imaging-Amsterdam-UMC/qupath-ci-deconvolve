@@ -304,6 +304,31 @@ public class CIDeconvolveCommand {
         };
     }
 
+    List<ProjectImageEntry<BufferedImage>> runWorkflowImage(Project<BufferedImage> project,
+            ImageData<BufferedImage> data, CIDeconvolveParameters parameters, Path output,
+            java.util.function.BooleanSupplier cancelled) throws Exception {
+        String configured = CIDeconvolvePrefs.pythonPathProperty().get();
+        if (configured == null || configured.isBlank()) configured = System.getenv("QUPATH_FULL_PYTHON");
+        if (configured == null || !Files.isRegularFile(Path.of(configured)))
+            throw new IOException("Set the CI Deconvolve Python executable first.");
+        var log = new RunLog(null, null, null, new java.util.concurrent.CopyOnWriteArrayList<>());
+        var display = OutputDisplay.from(data);
+        var result = executeRun(data, Path.of(configured), new CIDeconvolveRunRequest(output, parameters), log, cancelled::getAsBoolean);
+        if (cancelled.getAsBoolean()) throw new java.util.concurrent.CancellationException();
+        if (result.getStatus() != CIDeconvolveResult.Status.SUCCESS || result.getOutputPaths().isEmpty())
+            throw new IOException("CI Deconvolve did not complete: " + String.join("; ", result.getFailures()));
+        var importTask = new java.util.concurrent.FutureTask<>(() -> {
+            if (qupath.getProject() != project || cancelled.getAsBoolean()) throw new java.util.concurrent.CancellationException();
+            var added = addOutputsToProject(project, result.getOutputPaths(), display, log);
+            qupath.refreshProject();
+            return added;
+        });
+        Platform.runLater(importTask);
+        var added = importTask.get();
+        if (added.isEmpty()) throw new IOException("Could not add the deconvolved images to the project.");
+        return added;
+    }
+
     private CIDeconvolveResult executeRun(
             ImageData<BufferedImage> imageData,
             Path python,

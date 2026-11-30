@@ -195,3 +195,8 @@ Developer/build notes are in [docs/DEVELOPER.md](docs/DEVELOPER.md).
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE).
 
+## CI Workflow
+
+CI Workflow uses the extension's processing settings and runs the step on the
+complete set of images routed to it. Install the workflow extension alongside
+this build to use the step. [CI Workflow](https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-workflow)

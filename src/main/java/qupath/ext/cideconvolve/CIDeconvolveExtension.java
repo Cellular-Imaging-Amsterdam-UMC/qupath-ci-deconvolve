@@ -36,7 +36,12 @@ public class CIDeconvolveExtension implements QuPathExtension {
                 "https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-deconvolve#readme"));
 
         var menu = qupath.getMenu("Extensions>" + NAME, true);
-        menu.setGraphic(CIDeconvolveIcons.iconView(16));
+        var menuIcon = new javafx.scene.image.ImageView(new javafx.scene.image.Image(
+                CIDeconvolveExtension.class.getResourceAsStream("workflow-step.png")));
+        menuIcon.setFitWidth(16);
+        menuIcon.setFitHeight(16);
+        menuIcon.setPreserveRatio(true);
+        menu.setGraphic(menuIcon);
         var batch = CiBatch.action(qupath, "CI Deconvolve", WorkflowDeconvolution::configure, WorkflowDeconvolution::run);
         MenuTools.addMenuItems(menu, run, batch, validate, exampleScript, docs);
     }

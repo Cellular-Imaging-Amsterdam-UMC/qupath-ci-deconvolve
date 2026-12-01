@@ -31,6 +31,7 @@ public final class WorkflowDeconvolution {
             BooleanSupplier cancelled, BiConsumer<Double, String> progress) throws Exception {
         if (config.isEmpty()) throw new IllegalArgumentException("Configure the deconvolution step before running.");
         var options = new Gson().fromJson(config, CIDeconvolveParameters.class);
+        options.setOutputFormat(CIDeconvolveParameters.FORMAT_OME_ZARR);
         options.setRoiMode(CIDeconvolveParameters.ROI_FULL_IMAGE);
         options.normalize();
         var command = new CIDeconvolveCommand(gui);

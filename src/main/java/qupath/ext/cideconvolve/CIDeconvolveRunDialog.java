@@ -209,7 +209,8 @@ public class CIDeconvolveRunDialog {
     private Node createOutputContent(Controls controls) {
         var format = new Label("Output format");
         format.setLabelFor(controls.outputFormat);
-        HBox row = new HBox(10, format, controls.outputFormat, controls.createProjection);
+        HBox row = workflowOptions == null ? new HBox(10, format, controls.outputFormat, controls.createProjection)
+                : new HBox(10, controls.createProjection);
         row.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(controls.outputFormat, Priority.ALWAYS);
         return row;
@@ -291,7 +292,7 @@ public class CIDeconvolveRunDialog {
             throw new IllegalArgumentException("No output folder could be resolved.");
 
         CIDeconvolveParameters parameters = new CIDeconvolveParameters();
-        parameters.setOutputFormat(controls.outputFormat.getValue());
+        parameters.setOutputFormat(workflowOptions == null ? controls.outputFormat.getValue() : CIDeconvolveParameters.FORMAT_OME_ZARR);
         String roiMode = readRoiMode(controls);
         parameters.setRoiMode(roiMode);
         if (CIDeconvolveParameters.ROI_ANNOTATION_CLASS.equals(roiMode))

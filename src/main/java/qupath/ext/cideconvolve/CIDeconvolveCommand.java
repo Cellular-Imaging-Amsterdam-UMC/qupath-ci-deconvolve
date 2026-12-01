@@ -318,12 +318,13 @@ public class CIDeconvolveCommand {
         if (result.getStatus() != CIDeconvolveResult.Status.SUCCESS || result.getOutputPaths().isEmpty())
             throw new IOException("CI Deconvolve did not complete: " + String.join("; ", result.getFailures()));
         var importTask = new java.util.concurrent.FutureTask<>(() -> {
-            if (qupath.getProject() != project || cancelled.getAsBoolean()) throw new java.util.concurrent.CancellationException();
+            if (cancelled.getAsBoolean() || qupath != null && qupath.getProject() != project)
+                throw new java.util.concurrent.CancellationException();
             var added = addOutputsToProject(project, result.getOutputPaths(), display, log);
-            qupath.refreshProject();
+            if (qupath != null) qupath.refreshProject();
             return added;
         });
-        Platform.runLater(importTask);
+        if (qupath == null) importTask.run(); else Platform.runLater(importTask);
         var added = importTask.get();
         if (added.isEmpty()) throw new IOException("Could not add the deconvolved images to the project.");
         return added;

@@ -1,5 +1,7 @@
 # CI Deconvolve for QuPath
 
+[QuPath CI catalog and documentation](https://cellular-imaging-amsterdam-umc.github.io/qupath-ci-catalog/)
+
 Run microscopy deconvolution from QuPath and open the result in the viewer.
 
 CIDeconvolve is a Python/PyTorch deconvolution tool for microscopy images. This

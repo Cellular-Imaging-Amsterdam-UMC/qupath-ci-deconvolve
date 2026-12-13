@@ -20,6 +20,7 @@ final class MetadataPane extends VBox {
     private final Supplier<CIDeconvolveParameters> settings;
     private final Loader loader;
     private final boolean pending;
+    private final boolean workflow;
     private List<MetadataPlan.Image> images = List.of();
     private List<Report> reports = List.of();
     private Thread worker;
@@ -28,17 +29,20 @@ final class MetadataPane extends VBox {
     private String problem;
     private final VBox channels = new VBox(4);
 
-    MetadataPane(List<Control> controls, Supplier<CIDeconvolveParameters> settings, Loader loader, boolean pending) {
+    MetadataPane(List<Control> controls, Supplier<CIDeconvolveParameters> settings, Loader loader, boolean pending, boolean workflow) {
         super(9);
         this.fields=controls;
         this.settings=settings;
         this.loader=loader;
         this.pending=pending;
+        this.workflow=workflow;
         policy.getItems().setAll(AUTO,STRICT,MANUAL);
+        if (workflow) policy.getItems().remove(STRICT);
         policy.setValue(AUTO);
         calibration.getItems().setAll(FILE,QP);
         calibration.setValue(FILE);
         policy.setTooltip(new Tooltip("Automatic uses available metadata, then settings. Strict rejects missing required values. Manual replaces checked fields only."));
+        if (workflow) policy.setTooltip(new Tooltip("Missing metadata uses settings automatically. Manual replaces checked fields only."));
         calibration.setTooltip(new Tooltip("Choose the preferred calibration when file and QuPath values differ. Missing values use the other source."));
         selection.setMaxWidth(Double.MAX_VALUE);
         selection.setId("metadata-images");
@@ -52,12 +56,19 @@ final class MetadataPane extends VBox {
         summary.setStyle("-fx-font-weight:bold;");
         var bar = new FlowPane(8,6,new Label("Policy"),policy,new Label("Calibration"),calibration,inspect);
         bar.setAlignment(Pos.CENTER_LEFT);
+        if (pending) {
+            var explanation = text("Source preview · The values below come from the original images. "
+                    + "Upstream steps may change calibration or channels. The actual inputs are checked again at run time.");
+            explanation.setId("metadata-source-preview");
+            explanation.setStyle("-fx-border-color: transparent transparent transparent #29977e; -fx-border-width: 0 0 0 4; -fx-padding: 3 6 3 9;");
+            getChildren().add(explanation);
+        }
         getChildren().addAll(selection,bar,summary,table);
         for(int i=0;i<5;i++) {
             var col=new ColumnConstraints();
             col.setPercentWidth(new int[]{24,18,22,25,11}[i]);
             table.getColumnConstraints().add(col);
-            table.add(header(List.of("Parameter","File","Setting","Used · source","Override").get(i)),i,0);
+            table.add(header(List.of("Parameter","File","Setting",pending ? "Preview · source" : "Used · source","Override").get(i)),i,0);
         }
         for (int i=0;i<KEYS.size();i++) {
             var key=KEYS.get(i);
@@ -101,7 +112,7 @@ final class MetadataPane extends VBox {
         overrides.clear();
         if(p.metadataOverrides!=null) overrides.addAll(p.metadataOverrides);
         if(p.isOverruleMetadata()) overrides.addAll(KEYS);
-        policy.setValue(p.isOverruleMetadata()?MANUAL:p.metadataPolicy);
+        policy.setValue(p.isOverruleMetadata()?MANUAL:workflow && STRICT.equals(p.metadataPolicy)?AUTO:p.metadataPolicy);
         calibration.setValue(p.calibrationSource);
         refresh();
     }
@@ -116,21 +127,30 @@ final class MetadataPane extends VBox {
     void start() {
         stop();
         images=List.of(); reports=List.of(); problem=null;
-        if(pending) {selection.setManaged(false); selection.setVisible(false); refresh();reading.set(false);return;}
+        int previous = selection.getSelectionModel().getSelectedIndex();
         reading.set(true);
         selection.setDisable(true);
+        selection.getItems().clear();
+        channels.getChildren().clear();
+        details.setText("");
+        for(int k=0;k<KEYS.size();k++){
+            paint(at(k,1),"—","");
+            paint(at(k,3),"—","");
+        }
         summary.setText("Reading image headers…");
         worker=Thread.ofVirtual().unstarted(()->{
             var self=Thread.currentThread();
             try {
-                var result=inspect(python(),loader.load(),self::isInterrupted);
+                var inputs=loader.load();
+                var result=inputs.isEmpty() ? List.<MetadataPlan.Image>of() : inspect(python(),inputs,self::isInterrupted);
                 Platform.runLater(()->{
                     if(worker!=self)return;
                     worker=null; images=result;
-                    selection.getItems().clear();
-                    if(images.size()>1) selection.getItems().add("All input images ("+images.size()+")");
+                    selection.setVisible(!images.isEmpty());
+                    selection.setManaged(!images.isEmpty());
+                    if(images.size()>1) selection.getItems().add((pending?"All source images (":"All input images (")+images.size()+")");
                     for(int i=0;i<images.size();i++)selection.getItems().add((i+1)+" · "+images.get(i).input().name());
-                    selection.getSelectionModel().selectFirst();
+                    if(!images.isEmpty()) selection.getSelectionModel().select(previous >= 0 && previous < selection.getItems().size() ? previous : 0);
                     selection.setDisable(false);
                     refresh();
                     reading.set(false);
@@ -172,9 +192,11 @@ final class MetadataPane extends VBox {
                 check.setSelected(MANUAL.equals(p.metadataPolicy) && overrides.contains(KEYS.get(k)));
                 check.setIndeterminate(MANUAL.equals(p.metadataPolicy) && overrides.stream().anyMatch(s->s.startsWith(check.getId().substring(9)+":")));
             }
-            if(pending) {summary.setText("Metadata pending · actual inputs will be checked before processing.");return;}
-            if(images.isEmpty())return;
-            reports=images.stream().map(img->resolve(img,p)).toList();
+            if(images.isEmpty()){
+                if(problem==null) summary.setText("No source image available. Choose project images or open an image to preview metadata.");
+                return;
+            }
+            reports=images.stream().map(img->workflow ? forRun(img,p) : resolve(img,p)).toList();
             int idx=selection.getSelectionModel().getSelectedIndex()-(images.size()>1?1:0);
             var shown=idx<0?reports:List.of(reports.get(idx));
             var rows=shown.stream().flatMap(r->r.rows().stream()).toList();
@@ -249,8 +271,9 @@ final class MetadataPane extends VBox {
 
     boolean confirm(boolean workflow) {
         refresh();
-        if(pending)return workflow;
         if(worker!=null)throw new IllegalArgumentException("Reading metadata. Please wait for the results.");
+        // A preview never blocks a workflow when upstream images are not available yet.
+        if(pending && workflow)return true;
         if(reports.isEmpty())throw new IllegalArgumentException(problem!=null?problem:"Check the metadata and settings first.");
         for(var report:reports)report.requireValid();
         if(workflow || reports.stream().noneMatch(Report::review))return true;

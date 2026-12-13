@@ -14,10 +14,10 @@ import java.util.function.*;
 
 public final class WorkflowDeconvolution {
     public static String previewMetadata(List<ProjectImageEntry<BufferedImage>> images, JsonObject settings) throws Exception {
-        var options = new Gson().fromJson(settings, CIDeconvolveParameters.class);
+        var options = workflowSettings(settings);
         BooleanSupplier cancel = Thread.currentThread()::isInterrupted;
         var reports = MetadataPlan.inspect(MetadataPlan.python(), MetadataPlan.inputs(images, cancel), cancel)
-                .stream().map(img -> MetadataPlan.resolve(img, options)).toList();
+                .stream().map(img -> MetadataPlan.forRun(img, options)).toList();
         long invalid = reports.stream().filter(r -> !r.errors().isEmpty()).count();
         long review = reports.stream().filter(MetadataPlan.Report::review).count();
         if (invalid > 0) return invalid + " invalid · check metadata";
@@ -40,9 +40,12 @@ public final class WorkflowDeconvolution {
         var gson = new Gson();
         var directory = gui.getProject().getPath().getParent();
         var dialog = new CIDeconvolveRunDialog(gui, directory, directory.resolve("ci-workflows/deconvolve-settings"));
-        dialog.metadataInputs(() -> entries.isEmpty() ? List.of(MetadataPlan.input("Input image", image))
-                : MetadataPlan.inputs(entries, Thread.currentThread()::isInterrupted),pending);
-        dialog.forWorkflow(old.isEmpty() ? CIDeconvolve.defaultParameters() : gson.fromJson(old, CIDeconvolveParameters.class));
+        dialog.metadataInputs(() -> {
+            if (!entries.isEmpty()) return MetadataPlan.inputs(entries, Thread.currentThread()::isInterrupted);
+            if (image == null) return List.of();
+            return List.of(MetadataPlan.input(image.getServer().getMetadata().getName(), image));
+        },pending);
+        dialog.forWorkflow(old.isEmpty() ? CIDeconvolve.defaultParameters() : workflowSettings(old));
         return dialog.show(owner).map(request -> gson.toJsonTree(request.getParameters()).getAsJsonObject()).orElse(null);
     }
 
@@ -50,18 +53,25 @@ public final class WorkflowDeconvolution {
             List<ProjectImageEntry<BufferedImage>> images, JsonObject config, Path folder,
             BooleanSupplier cancelled, BiConsumer<Double, String> progress) throws Exception {
         if (config.isEmpty()) throw new IllegalArgumentException("Configure the deconvolution step before running.");
-        var options = new Gson().fromJson(config, CIDeconvolveParameters.class);
+        var options = workflowSettings(config);
         options.setOutputFormat(CIDeconvolveParameters.FORMAT_OME_ZARR);
         options.setRoiMode(CIDeconvolveParameters.ROI_FULL_IMAGE);
         options.normalize();
         var command = new CIDeconvolveCommand(gui);
         var results = new ArrayList<ProjectImageEntry<BufferedImage>>();
         progress.accept(0.0, "Checking metadata for " + images.size() + " images");
-        var plans = MetadataPlan.inspect(MetadataPlan.python(), MetadataPlan.inputs(images, cancelled),cancelled)
-                .stream().map(img->MetadataPlan.resolve(img,options)).toList();
+        var inputs = MetadataPlan.inputs(images, cancelled);
+        List<MetadataPlan.Image> inspected;
+        try {
+            inspected = MetadataPlan.inspect(MetadataPlan.python(), inputs, cancelled);
+        } catch (java.io.IOException | JsonParseException e) {
+            if (cancelled.getAsBoolean()) throw new CancellationException();
+            var missing = new MetadataPlan.Header(Map.of(),Map.of(),List.of("Inspection unavailable: "+e.getMessage()));
+            inspected = inputs.stream().map(input -> new MetadataPlan.Image(input,missing)).toList();
+        }
+        var plans = inspected.stream().map(img->MetadataPlan.forRun(img,options)).toList();
         java.nio.file.Files.createDirectories(folder);
         java.nio.file.Files.writeString(folder.resolve("metadata-report.json"), MetadataPlan.JSON.toJson(plans));
-        for (var plan : plans) plan.requireValid();
         long fallbacks=plans.stream().filter(r->r.count("Fallback")>0).count();
         progress.accept(0.0, images.size()+" checked · "+fallbacks+" using fallbacks");
         for (int i = 0; i < images.size(); i++) {
@@ -76,6 +86,13 @@ public final class WorkflowDeconvolution {
             progress.accept((double)(i+1)/images.size(), entry.getImageName() + " · Saved");
         }
         return List.copyOf(results);
+    }
+
+    private static CIDeconvolveParameters workflowSettings(JsonObject config) {
+        var settings = new Gson().fromJson(config, CIDeconvolveParameters.class);
+        // A strict preset is meaningful only for an interactive, single-image run.
+        if (MetadataPlan.STRICT.equals(settings.metadataPolicy)) settings.metadataPolicy=MetadataPlan.AUTO;
+        return settings;
     }
 
     private WorkflowDeconvolution() {}

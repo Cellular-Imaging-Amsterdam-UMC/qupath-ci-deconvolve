@@ -80,7 +80,8 @@ public class CIDeconvolveRunDialog {
         var pane = dialog.getDialogPane();
         CIDeconvolveWindowStyle.apply(pane);
         var data = qupath.getImageData();
-        var subtitle = workflowOptions != null ? "Input image metadata" : data == null ? "Deconvolution settings" : qupath.getDisplayedImageName(data);
+        var subtitle = workflowOptions != null ? (metadataPending ? "Source image metadata" : "Input image metadata")
+                : data == null ? "Deconvolution settings" : qupath.getDisplayedImageName(data);
         pane.setHeader(CIDeconvolveWindowStyle.header(TITLE, subtitle));
         pane.setPrefWidth(885);
 
@@ -93,7 +94,7 @@ public class CIDeconvolveRunDialog {
         controls.metadata = new MetadataPane(List.of(controls.microscopeType,controls.na,controls.refractiveIndex,
                 controls.sampleRi,controls.pixelSizeX,controls.pixelSizeY,controls.pixelSizeZ,
                 controls.excitationWl,controls.emissionWl,controls.pinholeAiry),()->readRequest(controls).getParameters(),
-                source, metadataPending);
+                source, metadataPending, workflowOptions!=null);
         if (workflowOptions != null) {
             applyParameters(controls, workflowOptions);
             controls.selectedObjects.setDisable(true);

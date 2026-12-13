@@ -56,7 +56,10 @@ final class MetadataPlan {
     }
 
     static Input input(String name, ImageData<BufferedImage> data) {
-        var server = data.getServer();
+        return input(name, data.getServer());
+    }
+
+    static Input input(String name, qupath.lib.images.servers.ImageServer<BufferedImage> server) {
         var cal = server.getPixelCalibration();
         var sizes = new LinkedHashMap<String,String>();
         if (cal.hasPixelSizeMicrons()) {
@@ -151,20 +154,31 @@ final class MetadataPlan {
     static boolean different(String a, String b) {
         return Math.abs(number(a)-number(b)) > 1e-5 * Math.max(number(a),number(b));
     }
+    static Report forRun(Image image, CIDeconvolveParameters p) {
+        return resolve(image,p,true);
+    }
+
     static Report resolve(Image image, CIDeconvolveParameters p) {
+        return resolve(image,p,false);
+    }
+
+    private static Report resolve(Image image, CIDeconvolveParameters p, boolean workflow) {
+        var defaults = new CIDeconvolveParameters();
         var rows = new ArrayList<Row>();
         var errors = new LinkedHashSet<String>();
         var warnings = new LinkedHashSet<>(image.header.warnings);
         int n = image.input.channels.size();
         boolean manual = MANUAL.equals(p.metadataPolicy);
-        boolean strict = STRICT.equals(p.metadataPolicy);
+        boolean strict = !workflow && STRICT.equals(p.metadataPolicy);
         for (int k=0;k<KEYS.size();k++) {
             var key = KEYS.get(k);
             var label = LABELS.get(k);
             var fields = setting(p,k).strip().split("\\s*[,;]\\s*", -1);
             boolean skip = k==6 && image.input.planes==1 || k==9 && "widefield".equals(rows.getFirst().used);
-            if (!skip && k>=7 && fields.length!=1 && fields.length!=n)
-                errors.add(label + " · enter one value or " + n + " channel values");
+            if (!skip && k>=7 && fields.length!=1 && fields.length!=n) {
+                if (workflow) warnings.add(label + " · channel count differs. Extra values ignored, missing entries use the last setting.");
+                else errors.add(label + " · enter one value or " + n + " channel values");
+            }
             for (int c=0;c<(k>=7?n:1);c++) {
                 String id = k>=7 ? key+":"+c : key;
                 String field = fields[Math.min(c,fields.length-1)];
@@ -182,15 +196,34 @@ final class MetadataPlan {
                 double value = number(used);
                 if (!skip && (k==0 ? !List.of("widefield","confocal").contains(used) :
                         !(value>0 && Double.isFinite(value)))) {
-                    errors.add("Invalid " + label + (k>=7?" · C"+(c+1):""));
-                    source="Invalid";
+                    String issue = "Invalid " + label + (k>=7?" · C"+(c+1):"");
+                    if(workflow) {
+                        boolean usable = k==0 ? List.of("widefield","confocal").contains(field)
+                                : number(field)>0 && Double.isFinite(number(field));
+                        used = usable ? field : setting(defaults,k);
+                        value = number(used);
+                        source="Fallback";
+                        warnings.add(issue + " · using " + used);
+                    } else {
+                        errors.add(issue);
+                        source="Invalid";
+                    }
                 }
                 if (!skip && k>=4 && k<=6 && (value<0.001 || value>100)) warnings.add("Check " + label + " and units");
                 if (!skip && k>=7 && k<=8 && (value<200 || value>2000)) warnings.add("Check wavelength units (nm)");
                 rows.add(new Row(id,raw,qp,field,skip?null:used,skip?"N/A":source,image.header.sources.get(id)));
             }
         }
-        if (number(rows.get(1).used)>number(rows.get(2).used)) errors.add("NA exceeds immersion RI");
+        if (number(rows.get(1).used)>number(rows.get(2).used)) {
+            if(workflow) {
+                boolean valid=p.getNa()>0 && p.getNa()<=p.getRefractiveIndex() && Double.isFinite(p.getRefractiveIndex());
+                warnings.add("NA exceeds immersion RI · using " + (valid?"configured":"default") + " optical settings.");
+                for(int k=1;k<=2;k++) {
+                    var old=rows.get(k);
+                    rows.set(k,new Row(old.key,old.image,old.qupath,old.setting,setting(valid?p:defaults,k),"Fallback",old.origin));
+                }
+            } else errors.add("NA exceeds immersion RI");
+        }
         for(int i=0;i<n;i++) if(number(rows.get(7+i).used)>=number(rows.get(7+n+i).used))
             warnings.add("C"+(i+1)+" · verify excitation and emission order");
         return new Report(image.input, rows, List.copyOf(warnings), List.copyOf(errors));

@@ -5,6 +5,21 @@ import static org.junit.jupiter.api.Assertions.*;
 import static qupath.ext.cideconvolve.MetadataPlan.*;
 
 class MetadataPlanTest {
+    @Test void workflowMetadataIssuesUseRecordedFallbacksEvenWithAnOldStrictPreset() {
+        var options = new CIDeconvolveParameters();
+        options.metadataPolicy=STRICT;
+        options.setExcitationWavelength("405,488,550");
+        var image = new Image(sample().input(), new Header(Map.of("na","2.7","refractive_index","1.1",
+                "pixel_size_x","-0.01","emission_wavelength:0","0"),Map.of(),List.of()));
+        var report=forRun(image,options);
+        assertTrue(report.errors().isEmpty());
+        assertTrue(report.warnings().size() >= 3);
+        var used=report.effective(options);
+        assertEquals(options.getNa(),used.getNa());
+        assertEquals(options.getPixelSizeX(),used.getPixelSizeX());
+        assertEquals("405,488",used.getExcitationWavelength());
+        assertEquals("520,520",used.getEmissionWavelength());
+    }
     @Test void independentCalibrationAndLegacySettings() {
         var p = JSON.fromJson("{\"pixelSizeXy\":0.17}", CIDeconvolveParameters.class);
         assertEquals(.17,p.getPixelSizeX());

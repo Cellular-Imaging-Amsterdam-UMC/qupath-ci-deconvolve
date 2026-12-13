@@ -88,8 +88,10 @@ public final class CIDeconvolveCli {
         command.add(parameters.getExcitationWavelength());
         command.add("--pinhole-airy");
         command.add(parameters.getPinholeAiry());
-        command.add("--pixel-size-xy");
-        command.add(Double.toString(parameters.getPixelSizeXy()));
+        command.add("--pixel-size-x");
+        command.add(Double.toString(parameters.getPixelSizeX()));
+        command.add("--pixel-size-y");
+        command.add(Double.toString(parameters.getPixelSizeY()));
         command.add("--pixel-size-z");
         command.add(Double.toString(parameters.getPixelSizeZ()));
         if (parameters.isOverruleMetadata())

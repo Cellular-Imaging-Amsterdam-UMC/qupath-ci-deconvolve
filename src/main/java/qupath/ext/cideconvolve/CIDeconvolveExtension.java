@@ -119,7 +119,8 @@ public class CIDeconvolveExtension implements QuPathExtension {
                         .emissionWavelength('520')          // nm; comma-separated values allowed per channel
                         .excitationWavelength('488')        // nm; comma-separated values allowed per channel
                         .pinholeAiry('1.0')                 // AU; mainly relevant for confocal
-                        .pixelSizeXy(0.065)                 // micrometer fallback
+                        .pixelSizeX(0.065)                  // micrometer fallback
+                        .pixelSizeY(0.065)
                         .pixelSizeZ(0.2)                    // micrometer fallback
                         .overruleMetadata(false)            // false = prefer image metadata
 

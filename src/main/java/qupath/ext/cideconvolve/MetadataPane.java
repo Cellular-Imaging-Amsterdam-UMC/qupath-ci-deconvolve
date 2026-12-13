@@ -67,10 +67,6 @@ final class MetadataPane extends VBox {
             box.setOnAction(e -> {
                 overrides.removeIf(s -> s.startsWith(key+":"));
                 if (box.isSelected()) overrides.add(key); else overrides.remove(key);
-                if(key.equals("pixel_size_x") || key.equals("pixel_size_y")) {
-                    if(box.isSelected()) overrides.addAll(List.of("pixel_size_x","pixel_size_y"));
-                    else overrides.removeAll(List.of("pixel_size_x","pixel_size_y"));
-                }
                 policy.setValue(MANUAL);
                 refresh();
             });
@@ -82,7 +78,7 @@ final class MetadataPane extends VBox {
             control.setMaxWidth(Double.MAX_VALUE);
             table.addRow(i+1,text(LABELS.get(i)),text("—"),control,text("—"),box);
         }
-        var hint=text("XY overrides are linked. Enter one value per channel field or a comma-separated list. Hover over values for sources and QuPath calibration.");
+        var hint=text("X and Y are independent. Enter one value per channel field or a comma-separated list. Hover over values for sources and QuPath calibration.");
         var toolbar = new FlowPane(8,5,reset,all);
         getChildren().addAll(hint,channels,toolbar,details);
         policy.setOnAction(e->refresh());
@@ -159,7 +155,7 @@ final class MetadataPane extends VBox {
     private static void paint(Label label,String value,String tooltip) {
         label.setText(value);
         label.setTooltip(new Tooltip(tooltip));
-        String color=value.contains("Fallback") || value.contains("Mixed") || value.contains("Uses X")?"#b98124":
+        String color=value.contains("Fallback") || value.contains("Mixed")?"#b98124":
                 value.contains("Manual")?"#438dcc":value.contains("Invalid")?"#d85454":value.contains("Image") || value.contains("QuPath")?"#29977e":null;
         label.setStyle(color==null?"":"-fx-border-color: transparent transparent transparent "+color+"; -fx-border-width: 0 0 0 4; -fx-padding: 0 0 0 6;");
     }

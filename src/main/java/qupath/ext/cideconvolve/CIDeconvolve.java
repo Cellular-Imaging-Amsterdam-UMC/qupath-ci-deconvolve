@@ -135,6 +135,16 @@ public final class CIDeconvolve {
             return this;
         }
 
+        public Builder pixelSizeX(double microns) {
+            parameters.setPixelSizeX(microns);
+            return this;
+        }
+
+        public Builder pixelSizeY(double microns) {
+            parameters.setPixelSizeY(microns);
+            return this;
+        }
+
         public Builder pixelSizeZ(double pixelSizeZ) {
             parameters.setPixelSizeZ(pixelSizeZ);
             return this;

@@ -5,6 +5,28 @@ import static org.junit.jupiter.api.Assertions.*;
 import static qupath.ext.cideconvolve.MetadataPlan.*;
 
 class MetadataPlanTest {
+    @Test void independentCalibrationAndLegacySettings() {
+        var p = JSON.fromJson("{\"pixelSizeXy\":0.17}", CIDeconvolveParameters.class);
+        assertEquals(.17,p.getPixelSizeX());
+        assertEquals(.17,p.getPixelSizeY());
+        p.setPixelSizeY(.24);
+        p.metadataPolicy=MANUAL;
+        p.metadataOverrides.add("pixel_size_y");
+        var r=resolve(sample(),p).effective(p);
+        assertEquals(.10,r.getPixelSizeX());
+        assertEquals(.24,r.getPixelSizeY());
+        var args=CIDeconvolveCli.buildRunCommand(java.nio.file.Path.of("python"),java.nio.file.Path.of("in.ome.tif"),
+                java.nio.file.Path.of("out"),r);
+        assertEquals("0.1",args.get(args.indexOf("--pixel-size-x")+1));
+        assertEquals("0.24",args.get(args.indexOf("--pixel-size-y")+1));
+    }
+
+    @Test void outputNamesPreserveProjectNames() {
+        assertEquals("Pancreatic Islet (1)", CIDeconvolveCommand.outputStem("Pancreatic Islet.tif (1)"));
+        assertEquals("Skin.v2", CIDeconvolveCommand.outputStem("Skin.v2.ome.tiff"));
+        assertEquals("Müller 1", CIDeconvolveCommand.outputStem("Müller 1.ome.zarr"));
+        assertEquals("Name_A", CIDeconvolveCommand.outputStem("Name/A.nd2"));
+    }
     private Image sample() {
         var input=new Input("test",null,1,List.of("Blue","Green"), Map.of("pixel_size_x","0.20","pixel_size_y","0.20"));
         return new Image(input, new Header(Map.of("pixel_size_x","0.10","pixel_size_y","0.10",

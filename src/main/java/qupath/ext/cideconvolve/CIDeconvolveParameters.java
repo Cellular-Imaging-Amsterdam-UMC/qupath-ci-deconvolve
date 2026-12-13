@@ -3,7 +3,7 @@ package qupath.ext.cideconvolve;
 import java.util.List;
 
 /**
- * User-facing parameters supported by ci-deconvolve 3.1.0.
+ * User-facing parameters supported by ci-deconvolve 3.1.1.
  */
 public class CIDeconvolveParameters {
 
@@ -45,6 +45,8 @@ public class CIDeconvolveParameters {
     private String excitationWavelength = "488";
     private String pinholeAiry = "1.0";
     private double pixelSizeXy = 0.065;
+    private Double pixelSizeX;
+    private Double pixelSizeY;
     private double pixelSizeZ = 0.2;
     private boolean overruleMetadata = false;
     String metadataPolicy = "Automatic";
@@ -304,12 +306,19 @@ public class CIDeconvolveParameters {
     }
 
     public double getPixelSizeXy() {
-        return pixelSizeXy;
+        return getPixelSizeX();
     }
 
     public void setPixelSizeXy(double pixelSizeXy) {
         this.pixelSizeXy = pixelSizeXy;
+        this.pixelSizeX = null;
+        this.pixelSizeY = null;
     }
+
+    public double getPixelSizeX() { return pixelSizeX == null ? pixelSizeXy : pixelSizeX; }
+    public double getPixelSizeY() { return pixelSizeY == null ? pixelSizeXy : pixelSizeY; }
+    public void setPixelSizeX(double value) { pixelSizeX = value; }
+    public void setPixelSizeY(double value) { pixelSizeY = value; }
 
     public double getPixelSizeZ() {
         return pixelSizeZ;

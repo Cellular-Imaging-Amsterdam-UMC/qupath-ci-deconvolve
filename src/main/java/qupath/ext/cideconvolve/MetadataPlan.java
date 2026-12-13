@@ -45,7 +45,8 @@ final class MetadataPlan {
             out.setNa(Double.parseDouble(joined("na")));
             out.setRefractiveIndex(Double.parseDouble(joined("refractive_index")));
             out.setSampleRi(Double.parseDouble(joined("sample_refractive_index")));
-            out.setPixelSizeXy(Double.parseDouble(joined("pixel_size_x")));
+            out.setPixelSizeX(Double.parseDouble(joined("pixel_size_x")));
+            out.setPixelSizeY(Double.parseDouble(joined("pixel_size_y")));
             out.setPixelSizeZ(Double.parseDouble(joined("pixel_size_z")));
             out.setExcitationWavelength(joined("excitation_wavelength"));
             out.setEmissionWavelength(joined("emission_wavelength"));
@@ -135,7 +136,8 @@ final class MetadataPlan {
             case 1 -> Double.toString(p.getNa());
             case 2 -> Double.toString(p.getRefractiveIndex());
             case 3 -> Double.toString(p.getSampleRi());
-            case 4,5 -> Double.toString(p.getPixelSizeXy());
+            case 4 -> Double.toString(p.getPixelSizeX());
+            case 5 -> Double.toString(p.getPixelSizeY());
             case 6 -> Double.toString(p.getPixelSizeZ());
             case 7 -> p.getExcitationWavelength();
             case 8 -> p.getEmissionWavelength();
@@ -189,11 +191,6 @@ final class MetadataPlan {
             }
         }
         if (number(rows.get(1).used)>number(rows.get(2).used)) errors.add("NA exceeds immersion RI");
-        if (different(rows.get(4).used,rows.get(5).used)) {
-            var y=rows.get(5);
-            warnings.add("Unequal XY spacing. The backend uses X for both axes. Resample before running for square pixels.");
-            rows.set(5,new Row(y.key,y.image,y.qupath,y.setting,rows.get(4).used,"Uses X",y.origin));
-        }
         for(int i=0;i<n;i++) if(number(rows.get(7+i).used)>=number(rows.get(7+n+i).used))
             warnings.add("C"+(i+1)+" · verify excitation and emission order");
         return new Report(image.input, rows, List.copyOf(warnings), List.copyOf(errors));

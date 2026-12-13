@@ -32,7 +32,6 @@ import javafx.util.Duration;
 import javafx.util.StringConverter;
 import qupath.fx.dialogs.Dialogs;
 import qupath.lib.gui.QuPathGUI;
-import qupath.lib.images.servers.ServerTools;
 import qupath.lib.objects.classes.PathClass;
 
 import java.io.IOException;
@@ -81,7 +80,7 @@ public class CIDeconvolveRunDialog {
         var pane = dialog.getDialogPane();
         CIDeconvolveWindowStyle.apply(pane);
         var data = qupath.getImageData();
-        var subtitle = workflowOptions != null ? "Input image metadata" : data == null ? "Deconvolution settings" : ServerTools.getDisplayableImageName(data.getServer());
+        var subtitle = workflowOptions != null ? "Input image metadata" : data == null ? "Deconvolution settings" : qupath.getDisplayedImageName(data);
         pane.setHeader(CIDeconvolveWindowStyle.header(TITLE, subtitle));
         pane.setPrefWidth(885);
 
@@ -92,7 +91,7 @@ public class CIDeconvolveRunDialog {
         var source = inputLoader != null ? inputLoader : (MetadataPane.Loader) () ->
                 List.of(MetadataPlan.input(subtitle, data));
         controls.metadata = new MetadataPane(List.of(controls.microscopeType,controls.na,controls.refractiveIndex,
-                controls.sampleRi,controls.pixelSizeXy,new Label("Same XY setting"),controls.pixelSizeZ,
+                controls.sampleRi,controls.pixelSizeX,controls.pixelSizeY,controls.pixelSizeZ,
                 controls.excitationWl,controls.emissionWl,controls.pinholeAiry),()->readRequest(controls).getParameters(),
                 source, metadataPending);
         if (workflowOptions != null) {
@@ -316,7 +315,8 @@ public class CIDeconvolveRunDialog {
         parameters.setEmissionWavelength(text(controls.emissionWl, "Emission wavelength"));
         parameters.setExcitationWavelength(text(controls.excitationWl, "Excitation wavelength"));
         parameters.setPinholeAiry(text(controls.pinholeAiry, "Pinhole Airy"));
-        parameters.setPixelSizeXy(parseDouble(controls.pixelSizeXy, "Pixel XY"));
+        parameters.setPixelSizeX(parseDouble(controls.pixelSizeX, "Pixel X"));
+        parameters.setPixelSizeY(parseDouble(controls.pixelSizeY, "Pixel Y"));
         parameters.setPixelSizeZ(parseDouble(controls.pixelSizeZ, "Pixel Z"));
         controls.metadata.save(parameters);
         parameters.setBackground(text(controls.background, "Background"));
@@ -358,7 +358,8 @@ public class CIDeconvolveRunDialog {
         controls.emissionWl.setText(parameters.getEmissionWavelength());
         controls.excitationWl.setText(parameters.getExcitationWavelength());
         controls.pinholeAiry.setText(parameters.getPinholeAiry());
-        controls.pixelSizeXy.setText(Double.toString(parameters.getPixelSizeXy()));
+        controls.pixelSizeX.setText(Double.toString(parameters.getPixelSizeX()));
+        controls.pixelSizeY.setText(Double.toString(parameters.getPixelSizeY()));
         controls.pixelSizeZ.setText(Double.toString(parameters.getPixelSizeZ()));
         controls.metadata.load(parameters);
         controls.background.setText(parameters.getBackground());
@@ -554,7 +555,8 @@ public class CIDeconvolveRunDialog {
         private final TextField emissionWl = textField("520");
         private final TextField excitationWl = textField("488");
         private final TextField pinholeAiry = textField("1.0");
-        private final TextField pixelSizeXy = textField("0.065");
+        private final TextField pixelSizeX = textField("0.065");
+        private final TextField pixelSizeY = textField("0.065");
         private final TextField pixelSizeZ = textField("0.2");
         private MetadataPane metadata;
         private final TextField background = textField("auto");

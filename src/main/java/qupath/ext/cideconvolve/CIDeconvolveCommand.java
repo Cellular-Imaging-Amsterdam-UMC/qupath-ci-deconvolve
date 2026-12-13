@@ -367,14 +367,18 @@ public class CIDeconvolveCommand {
                     return result(CIDeconvolveResult.Status.CANCELLED, inputPaths, outputPaths, log, failures, start);
                 }
                 Path inputPath = inputPaths.get(i);
+                String stem = CIDeconvolveParameters.ROI_FULL_IMAGE.equals(settings.getRoiMode())
+                        ? sourceName(imageData, request) : CIDeconvolveCli.stem(inputPath);
                 Path outputPath = CIDeconvolveCli.expectedOutputPath(
-                        inputPath, request.getOutputDirectory(), request.getParameters().getOutputFormat());
+                        Path.of(stem + ".ome.tiff"), request.getOutputDirectory(), settings.getOutputFormat());
                 outputPaths.add(outputPath);
                 appendLog(log, String.format("Run %d/%d input: %s", i + 1, inputPaths.size(), inputPath));
                 appendLog(log, "Expected output: " + outputPath);
                 appendLog(log, "Executing:");
                 List<String> command = CIDeconvolveCli.buildRunCommand(
                         python, inputPath, request.getOutputDirectory(), settings);
+                if (!stem.equals(CIDeconvolveCli.stem(inputPath)))
+                    command.add("--output-stem=" + stem);
                 appendLog(log, CIDeconvolveCli.printableCommand(command));
 
                 Path pidFile = request.getOutputDirectory().resolve(".cideconvolve-python.pid");
@@ -508,7 +512,7 @@ public class CIDeconvolveCommand {
         if (cancelChecker.isCancelled())
             throw new IOException("Cancelled before export.");
         Path tempDir = Files.createTempDirectory("qupath-cideconvolve-");
-        Path tempInput = tempDir.resolve("active-image.ome.tiff");
+        Path tempInput = tempDir.resolve(sourceName(imageData, request) + ".ome.tiff");
         appendLog(log, "Exporting active image to temporary OME-TIFF: " + tempInput);
         ImageWriterTools.writeImage(server, tempInput.toString());
         return List.of(tempInput);
@@ -527,7 +531,7 @@ public class CIDeconvolveCommand {
                     + request.getParameters().getRoiMode());
 
         ImageServer<BufferedImage> server = imageData.getServer();
-        String baseName = imageBaseName(server);
+        String baseName = sourceName(imageData, request);
         Path tempDir = request.getOutputDirectory().resolve(".ci_deconvolve_tmp");
         Files.createDirectories(tempDir);
         List<Path> paths = new java.util.ArrayList<>();
@@ -640,14 +644,21 @@ public class CIDeconvolveCommand {
         return ImageRegion.createInstance(x, y, width, height, 0, 0);
     }
 
-    private String imageBaseName(ImageServer<BufferedImage> server) {
-        Path localPath = getLocalServerPath(server);
-        if (localPath != null && localPath.getFileName() != null)
-            return sanitizeFilePart(CIDeconvolveCli.stem(localPath));
-        String name = server.getMetadata() == null ? "active-image" : server.getMetadata().getName();
-        if (name == null || name.isBlank())
-            name = "active-image";
-        return sanitizeFilePart(name);
+    private String sourceName(ImageData<BufferedImage> data, CIDeconvolveRunRequest request) {
+        if (request.metadata != null && request.metadata.input().name() != null)
+            return outputStem(request.metadata.input().name());
+        var entry = qupath == null || qupath.getProject() == null ? null : qupath.getProject().getEntry(data);
+        if (entry != null) return outputStem(entry.getImageName());
+        var path = getLocalServerPath(data.getServer());
+        if (path != null && path.getFileName() != null) return outputStem(path.getFileName().toString());
+        return outputStem(data.getServer().getMetadata().getName());
+    }
+
+    static String outputStem(String name) {
+        String stem = Objects.toString(name, "").strip()
+                .replaceFirst("(?i)\\.(?:ome\\.)?(?:tiff?|zarr|czi|lif|nd2|svs|ndpi|png|jpe?g|vsi|lsm|ims|mrxs|qptiff)(?=($| \\(\\d+\\)$))", "")
+                .replaceAll("[\\p{Cntrl}<>:\"/\\\\|?*]", "_").replaceFirst("[. ]+$", "");
+        return stem.isBlank() ? "image" : stem;
     }
 
     private static String sanitizeFilePart(String value) {

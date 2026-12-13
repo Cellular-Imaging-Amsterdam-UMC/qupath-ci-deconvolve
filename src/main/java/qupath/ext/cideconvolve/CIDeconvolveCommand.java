@@ -306,14 +306,16 @@ public class CIDeconvolveCommand {
 
     List<ProjectImageEntry<BufferedImage>> runWorkflowImage(Project<BufferedImage> project,
             ImageData<BufferedImage> data, CIDeconvolveParameters parameters, Path output,
-            java.util.function.BooleanSupplier cancelled) throws Exception {
+            java.util.function.BooleanSupplier cancelled, MetadataPlan.Report report) throws Exception {
         String configured = CIDeconvolvePrefs.pythonPathProperty().get();
         if (configured == null || configured.isBlank()) configured = System.getenv("QUPATH_FULL_PYTHON");
         if (configured == null || !Files.isRegularFile(Path.of(configured)))
             throw new IOException("Set the CI Deconvolve Python executable first.");
         var log = new RunLog(null, null, null, new java.util.concurrent.CopyOnWriteArrayList<>());
         var display = OutputDisplay.from(data);
-        var result = executeRun(data, Path.of(configured), new CIDeconvolveRunRequest(output, parameters), log, cancelled::getAsBoolean);
+        var request = new CIDeconvolveRunRequest(output, parameters);
+        request.metadata = report;
+        var result = executeRun(data, Path.of(configured), request, log, cancelled::getAsBoolean);
         if (cancelled.getAsBoolean()) throw new java.util.concurrent.CancellationException();
         if (result.getStatus() != CIDeconvolveResult.Status.SUCCESS || result.getOutputPaths().isEmpty())
             throw new IOException("CI Deconvolve did not complete: " + String.join("; ", result.getFailures()));
@@ -344,6 +346,18 @@ public class CIDeconvolveCommand {
         var channels = OutputDisplay.from(imageData).channels();
         try {
             Files.createDirectories(request.getOutputDirectory());
+            var settings=request.getParameters();
+            if(request.metadata==null && settings.inspectMetadata) {
+                var input=MetadataPlan.input(imageData.getServer().getMetadata().getName(),imageData);
+                request.metadata=MetadataPlan.resolve(MetadataPlan.inspect(python,List.of(input),
+                        cancelChecker::isCancelled).getFirst(),settings);
+            }
+            if(request.metadata!=null) {
+                settings=request.metadata.effective(settings);
+                appendLog(log,"Passing the resolved values to Python as explicit arguments. See the metadata report for original sources.");
+                appendLog(log,"Metadata: "+request.metadata.count("Fallback")+" fallback(s), "
+                        +request.metadata.count("Manual")+" manual. "+String.join(" · ",request.metadata.warnings()));
+            }
             appendLog(log, "Output format: " + request.getParameters().getOutputFormat());
             inputPaths = prepareInputs(imageData, request, cancelChecker, log);
             var processRunner = new CIDeconvolveProcessRunner();
@@ -360,7 +374,7 @@ public class CIDeconvolveCommand {
                 appendLog(log, "Expected output: " + outputPath);
                 appendLog(log, "Executing:");
                 List<String> command = CIDeconvolveCli.buildRunCommand(
-                        python, inputPath, request.getOutputDirectory(), request.getParameters());
+                        python, inputPath, request.getOutputDirectory(), settings);
                 appendLog(log, CIDeconvolveCli.printableCommand(command));
 
                 Path pidFile = request.getOutputDirectory().resolve(".cideconvolve-python.pid");
@@ -391,6 +405,11 @@ public class CIDeconvolveCommand {
                     appendLog(log, "Unable to save source channel colors in the export: " + e.getMessage());
                 }
                 copyProvenance(inputPath, outputPath);
+                if(request.metadata!=null) {
+                    var reportPath=outputPath.resolveSibling(outputPath.getFileName()+".metadata-report.json");
+                    Files.writeString(reportPath,MetadataPlan.JSON.toJson(request.metadata));
+                    appendLog(log,"Metadata report: "+reportPath);
+                }
             }
             if (!request.getParameters().isKeepTemporaryInputs())
                 cleanupTemporaryInputs(inputPaths, log);
@@ -960,6 +979,7 @@ public class CIDeconvolveCommand {
 
     private Path getPythonExecutable() {
         String path = CIDeconvolvePrefs.pythonPathProperty().get();
+        if (path == null || path.isBlank()) path = System.getenv("QUPATH_FULL_PYTHON");
         if (path == null || path.isBlank()) {
             Dialogs.showErrorMessage(TITLE, "Set the Python executable in the CI Deconvolve preferences first.");
             return null;

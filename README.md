@@ -96,8 +96,7 @@ Important controls:
 - `Create max-Z`: write a max-Z projection instead of full 3D output.
 - `Region`: choose full image, selected annotations, or annotations by class.
 - `Settings`: save/load reusable parameter sets in the project settings folder.
-- `Overrule image metadata`: use dialog values instead of metadata found in the
-  image.
+- `Microscope and image metadata`: review file values, settings and the values used. Override individual parameters or channels, or choose Override all.
 - `Advanced settings`: stabilization, convergence, 2D widefield, QC, and temporary file
   options.
 - `SNR mode`: `none`, `auto`, or `manual`. `SNR value` is used only for
@@ -128,8 +127,13 @@ The extension also writes useful side files when enabled:
 
 ## Metadata
 
-The log reports which parameters came from image metadata and which values came
-from user settings or fallbacks. Pixel size and Z spacing are written to output
+The extension bundles a Python header inspector (`inspect_metadata.py --inspect-metadata input.json output.json`) that runs in the configured ci-deconvolve environment. Use ci-deconvolve 3.1.0, tifffile and zarr. OME-TIFF and OME-Zarr headers provide file metadata. Other local formats use BioIO when available. Missing or unreadable headers are flagged. Check the selection before trusting a fallback, particularly with converted images and multi-series files.
+
+Automatic uses metadata first. Prefer QuPath selects calibrated QuPath values over file spacing. Require complete metadata rejects required fallbacks. Manual overrides use the checked settings only. Supply one channel value for all channels or a comma-separated list in channel order. The PSF accepts one lateral spacing, so overrides link X and Y. Resample non-square pixels before quantitative use. Legacy Overrule image metadata settings still select all overrides.
+
+The same resolver prepares the preview and the command, including for crops. Resolved settings are passed explicitly to Python. The backend log therefore identifies them as user arguments. See the adjacent `*.metadata-report.json` for their original sources. Workflows check all routed images before the first deconvolution and also write `metadata-report.json` inside the step directory. Presets save policy and settings only.
+
+Pixel size and Z spacing are written to output
 metadata. For OME-Zarr output, the extension also reads the NGFF/CIDeconvolve
 JSON metadata and applies the calibration when opening the image in QuPath.
 

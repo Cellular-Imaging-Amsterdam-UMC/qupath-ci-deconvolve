@@ -45,7 +45,9 @@ final class CiBatch {
                     throw new IllegalStateException("Save the active image before processing project images.");
                 var sample = selected.getFirst().readImageData();
                 JsonObject settings;
-                try (var server = sample.getServer()) { settings = configure.configure(gui, sample, new JsonObject()); }
+                try (var server = sample.getServer()) {
+                    settings = WorkflowDeconvolution.configureInputs(gui, gui.getStage(), sample, new JsonObject(), selected, false);
+                }
                 if (settings == null || gui.getProject() != project) return;
                 running.set(true);
                 execute(gui, title, project, selected, settings, process, running);

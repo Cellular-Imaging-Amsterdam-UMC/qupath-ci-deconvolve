@@ -47,6 +47,10 @@ public class CIDeconvolveParameters {
     private double pixelSizeXy = 0.065;
     private double pixelSizeZ = 0.2;
     private boolean overruleMetadata = false;
+    String metadataPolicy = "Automatic";
+    String calibrationSource = "Prefer file";
+    java.util.Set<String> metadataOverrides = new java.util.LinkedHashSet<>();
+    boolean inspectMetadata = false;
     private String twoDMode = "auto";
     private String twoDWfAggressiveness = "balanced";
     private double twoDWfBgRadiusUm = 0.5;

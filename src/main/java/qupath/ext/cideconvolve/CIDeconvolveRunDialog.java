@@ -46,6 +46,11 @@ public class CIDeconvolveRunDialog {
 
     private static final String TITLE = CIDeconvolveExtension.NAME;
     private final QuPathGUI qupath;
+    private MetadataPane.Loader inputLoader;
+    private boolean metadataPending;
+    void metadataInputs(MetadataPane.Loader loader, boolean pending) {
+        inputLoader=loader; metadataPending=pending;
+    }
     private final Path defaultOutputDirectory;
     private final Path settingsDirectory;
 
@@ -76,14 +81,20 @@ public class CIDeconvolveRunDialog {
         var pane = dialog.getDialogPane();
         CIDeconvolveWindowStyle.apply(pane);
         var data = qupath.getImageData();
-        var subtitle = data == null ? "Deconvolution settings" : ServerTools.getDisplayableImageName(data.getServer());
+        var subtitle = workflowOptions != null ? "Input image metadata" : data == null ? "Deconvolution settings" : ServerTools.getDisplayableImageName(data.getServer());
         pane.setHeader(CIDeconvolveWindowStyle.header(TITLE, subtitle));
-        pane.setPrefWidth(790);
+        pane.setPrefWidth(885);
 
         var okButtonType = new ButtonType(workflowOptions == null ? "Run Deconvolution" : "Save step", ButtonBar.ButtonData.OK_DONE);
         pane.getButtonTypes().addAll(okButtonType, ButtonType.CANCEL);
 
         var controls = new Controls(defaultOutputDirectory, settingsDirectory, availableAnnotationClasses());
+        var source = inputLoader != null ? inputLoader : (MetadataPane.Loader) () ->
+                List.of(MetadataPlan.input(subtitle, data));
+        controls.metadata = new MetadataPane(List.of(controls.microscopeType,controls.na,controls.refractiveIndex,
+                controls.sampleRi,controls.pixelSizeXy,new Label("Same XY setting"),controls.pixelSizeZ,
+                controls.excitationWl,controls.emissionWl,controls.pinholeAiry),()->readRequest(controls).getParameters(),
+                source, metadataPending);
         if (workflowOptions != null) {
             applyParameters(controls, workflowOptions);
             controls.selectedObjects.setDisable(true);
@@ -100,6 +111,7 @@ public class CIDeconvolveRunDialog {
         advanced.expandedProperty().addListener((observable, previous, expanded) ->
                 refit.playFromStart());
         var okButton = (Button) pane.lookupButton(okButtonType);
+        okButton.disableProperty().bind(controls.metadata.reading);
         okButton.getStyleClass().add("deconvolve-primary");
         okButton.setMinWidth(Region.USE_PREF_SIZE);
         ButtonBar.setButtonUniformSize(okButton, false);
@@ -107,6 +119,7 @@ public class CIDeconvolveRunDialog {
         okButton.addEventFilter(ActionEvent.ACTION, event -> {
             try {
                 readRequest(controls);
+                if (!controls.metadata.confirm(workflowOptions!=null)) event.consume();
             } catch (IllegalArgumentException e) {
                 Dialogs.showErrorMessage(TITLE, e.getMessage());
                 event.consume();
@@ -117,6 +130,7 @@ public class CIDeconvolveRunDialog {
             if (buttonType != okButtonType)
                 return null;
             var request = readRequest(controls);
+            if (workflowOptions == null) request.metadata = controls.metadata.current();
             if (workflowOptions == null) saveLastSettings(request.getParameters());
             return request;
         });
@@ -127,11 +141,13 @@ public class CIDeconvolveRunDialog {
             }
         });
         dialog.setOnShown(e -> {
+            controls.metadata.start();
             if (pane.getScene().getWindow() instanceof Stage stage)
                 CIDeconvolveIcons.addStageIcon(stage);
             refit.playFromStart();
         });
-        return dialog.showAndWait();
+        try { return dialog.showAndWait(); }
+        finally {controls.metadata.stop();}
     }
 
     private static void fitSettingsWindow(ScrollPane scroll) {
@@ -149,7 +165,7 @@ public class CIDeconvolveRunDialog {
                 .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
         double chrome = stage.getHeight() - viewport.getHeight();
         double required = Math.ceil(scroll.getContent().prefHeight(viewport.getWidth()) + chrome + 2);
-        double height = Math.max(stage.getMinHeight(), Math.min(required, screen.getHeight()));
+        double height = Math.max(stage.getMinHeight(), Math.min(required, screen.getHeight()*0.86));
         stage.setHeight(height);
         stage.setY(Math.clamp(stage.getY(), screen.getMinY(), Math.max(screen.getMinY(), screen.getMaxY() - height)));
     }
@@ -162,10 +178,9 @@ public class CIDeconvolveRunDialog {
         addField(algorithm, 3, 0, "T step", controls.timeStep);
 
         var body = new VBox(8,
+                CIDeconvolveWindowStyle.card("Microscope and image metadata", controls.metadata),
                 CIDeconvolveWindowStyle.card("Image region", createRoiContent(controls)),
                 CIDeconvolveWindowStyle.card("Deconvolution", algorithm),
-                CIDeconvolveWindowStyle.card("Microscope and image metadata", createMetadataContent(controls),
-                        controls.overruleMetadata),
                 CIDeconvolveWindowStyle.card("Output", createOutputContent(controls)),
                 CIDeconvolveWindowStyle.card("Saved settings", createSettingsContent(controls)),
                 advanced);
@@ -186,7 +201,7 @@ public class CIDeconvolveRunDialog {
         restore.setDisable(!controls.hasLastSettings());
         restore.setOnAction(e -> loadSettings(CIDeconvolveSettingsStore.lastSettingsPath(settingsDirectory), controls));
 
-        Button save = CiUi.button("Save…");
+        Button save = CiUi.button("Save as preset…");
         save.setOnAction(e -> saveSettingsAs(controls));
 
         Button load = CiUi.button("Load…");
@@ -233,16 +248,6 @@ public class CIDeconvolveRunDialog {
         row.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(controls.annotationClass, Priority.ALWAYS);
         return row;
-    }
-
-    private Node createMetadataContent(Controls controls) {
-        var grid = parameterGrid();
-        addPairRow(grid, 0, "Microscope", controls.microscopeType, "Pinhole (Airy)", controls.pinholeAiry);
-        addPairRow(grid, 1, "Numerical aperture", controls.na, "Immersion RI", controls.refractiveIndex);
-        addPairRow(grid, 2, "Sample RI", controls.sampleRi, "Excitation (nm)", controls.excitationWl);
-        addPairRow(grid, 3, "Emission (nm)", controls.emissionWl, "Pixel size XY (µm)", controls.pixelSizeXy);
-        addField(grid, 4, 0, "Pixel size Z (µm)", controls.pixelSizeZ);
-        return grid;
     }
 
     private Node createAdvancedContent(Controls controls) {
@@ -313,7 +318,7 @@ public class CIDeconvolveRunDialog {
         parameters.setPinholeAiry(text(controls.pinholeAiry, "Pinhole Airy"));
         parameters.setPixelSizeXy(parseDouble(controls.pixelSizeXy, "Pixel XY"));
         parameters.setPixelSizeZ(parseDouble(controls.pixelSizeZ, "Pixel Z"));
-        parameters.setOverruleMetadata(controls.overruleMetadata.isSelected());
+        controls.metadata.save(parameters);
         parameters.setBackground(text(controls.background, "Background"));
         parameters.setOffset(text(controls.offset, "Offset"));
         parameters.setPrefilterSigma(parseDouble(controls.prefilterSigma, "Prefilter sigma"));
@@ -355,7 +360,7 @@ public class CIDeconvolveRunDialog {
         controls.pinholeAiry.setText(parameters.getPinholeAiry());
         controls.pixelSizeXy.setText(Double.toString(parameters.getPixelSizeXy()));
         controls.pixelSizeZ.setText(Double.toString(parameters.getPixelSizeZ()));
-        controls.overruleMetadata.setSelected(parameters.isOverruleMetadata());
+        controls.metadata.load(parameters);
         controls.background.setText(parameters.getBackground());
         controls.offset.setText(parameters.getOffset());
         controls.prefilterSigma.setText(Double.toString(parameters.getPrefilterSigma()));
@@ -551,7 +556,7 @@ public class CIDeconvolveRunDialog {
         private final TextField pinholeAiry = textField("1.0");
         private final TextField pixelSizeXy = textField("0.065");
         private final TextField pixelSizeZ = textField("0.2");
-        private final CheckBox overruleMetadata = new CheckBox("Overrule image metadata");
+        private MetadataPane metadata;
         private final TextField background = textField("auto");
         private final TextField offset = textField("auto");
         private final TextField prefilterSigma = textField("0.0");

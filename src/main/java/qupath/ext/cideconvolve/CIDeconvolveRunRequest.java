@@ -3,6 +3,7 @@ package qupath.ext.cideconvolve;
 import java.nio.file.Path;
 
 public class CIDeconvolveRunRequest {
+    MetadataPlan.Report metadata;
 
     private final Path outputDirectory;
     private final CIDeconvolveParameters parameters;

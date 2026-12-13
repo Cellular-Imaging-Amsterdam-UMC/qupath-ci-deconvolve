@@ -5,4 +5,6 @@ description: Run calibrated microscopy deconvolution through QuPath and the ci-d
 
 # Deconvolve
 
+Metadata is resolved per image before processing. Use `metadataPolicy` values `Automatic`, `Require complete metadata` or `Manual overrides`. The latter reads `metadataOverrides`, e.g. ["na","emission_wavelength:1"] for NA and the second channel's emission. Use `calibrationSource` = `Prefer file` or `Prefer QuPath`. Supply wavelengths in nm, sizes in µm and pinhole in Airy units. Never reuse a previous image's detected metadata as manual settings without a user request. Inspect metadata-report.json for fallback values, conflicts and errors.
+
 Use a `DECONVOLVE` step before generating objects. Configure iterations, microscope type, optics, dimensional options and device in the native Deconvolve window. The workflow runs on whole images and assigns the destination folder. Use linked image outputs for the following step.

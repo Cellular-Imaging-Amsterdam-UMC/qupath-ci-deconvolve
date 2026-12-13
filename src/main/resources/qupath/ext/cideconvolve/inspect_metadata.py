@@ -34,7 +34,8 @@ def inspect(item):
             values[key], sources[key] = str(value), source
 
     xml = None
-    if path and path.is_dir() and path.name.lower().endswith(".zarr"):
+    series_index = None
+    if path and path.is_dir() and (path.name.lower().endswith(".zarr") or (path/".zattrs").is_file()):
         import zarr
         attrs = dict(zarr.open_group(str(path), mode="r").attrs)
         attrs = attrs.get("ome", attrs)
@@ -49,8 +50,22 @@ def inspect(item):
                             unit = {"micrometer":"um", "nanometer":"nm", "millimeter":"mm", "meter":"m"}.get(axis["unit"], axis["unit"])
                             put("pixel_size_" + axis["name"], length(value, unit), "NGFF · level 0 scale")
         side = path / "OME" / "METADATA.ome.xml"
-        if side.exists():
+        if item.get("fieldXml"):
+            xml = item["fieldXml"]
+        elif side.exists():
             xml = side.read_bytes()
+        elif not path.name.lower().endswith(".zarr"):
+            for plate in path.parents:
+                if not plate.name.lower().endswith(".zarr"):
+                    continue
+                index = plate / "OME" / ".zattrs"
+                if index.is_file():
+                    series = json.loads(index.read_text(encoding="utf-8")).get("series", [])
+                    key = path.relative_to(plate).as_posix()
+                    if series.count(key) == 1:
+                        series_index = series.index(key)
+                        xml = (index.parent / "METADATA.ome.xml").read_bytes()
+                break
     elif path and path.is_file():
         if path.suffix.lower() in (".tif", ".tiff"):
             import tifffile
@@ -67,6 +82,10 @@ def inspect(item):
     if xml:
         root = ET.fromstring(xml)
         images = root.findall("{*}Image")
+        if series_index is not None:
+            if len(images) != len(series):
+                raise ValueError("Plate OME series count differs from the field index")
+            images = [images[series_index]]
         if len(images) != 1:
             raise ValueError("Multiple or unknown image series. Select a single-series input.")
         im = images[0]
@@ -84,7 +103,10 @@ def inspect(item):
         channels = pixels.findall("{*}Channel")
         modes = set()
         meta = {"channels":[{} for _ in channels]}
-        _apply_map_metadata(meta, {el.get("K"): el.text for el in root.findall(".//{*}MapAnnotation/{*}Value/{*}M") if el.get("K") and el.text})
+        refs = {ref.get("ID") for ref in im.findall(".//{*}AnnotationRef")}
+        _apply_map_metadata(meta, {el.get("K"): el.text for annotation in root.findall(".//{*}MapAnnotation")
+                                  if series_index is None or annotation.get("ID") in refs
+                                  for el in annotation.findall("{*}Value/{*}M") if el.get("K") and el.text})
         for key in ("sample_refractive_index", "refractive_index", "na", "microscope_type"):
             put(key, meta.get(key), "OME · MapAnnotation")
         for i, ch in enumerate(channels):

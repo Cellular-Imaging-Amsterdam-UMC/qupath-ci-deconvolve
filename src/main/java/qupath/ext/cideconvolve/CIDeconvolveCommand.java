@@ -670,6 +670,8 @@ public class CIDeconvolveCommand {
     }
 
     private Path getDirectInputPath(ImageServer<BufferedImage> server) {
+        if ("CI HCS".equals(server.getServerType()))
+            return MetadataPlan.hcsField(server);
         Path path = getLocalServerPath(server);
         return CIDeconvolveCli.isSupportedDirectInput(path) ? path : null;
     }

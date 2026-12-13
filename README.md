@@ -1,5 +1,7 @@
 # CI Deconvolve for QuPath
 
+Use the selected HCS field directly, including its acquisition metadata, instead of passing the whole plate to Python. Requires ci-deconvolve 3.1.3. [Storage guide](https://cellular-imaging-amsterdam-umc.github.io/qupath-ci-catalog/workflow.html#compact-storage)
+
 [QuPath CI catalog and documentation](https://cellular-imaging-amsterdam-umc.github.io/qupath-ci-catalog/)
 
 Run microscopy deconvolution from QuPath and open the result in the viewer.
@@ -32,7 +34,7 @@ This repository contains the QuPath extension that calls that Python package.
 - QuPath 0.7.0
 - Python 3.12
 - PyTorch installed in that Python environment
-- `ci-deconvolve>=3.1.1`
+- `ci-deconvolve>=3.1.3`
 
 The extension does not include Python, PyTorch, or CIDeconvolve. You install
 those separately, then tell QuPath which Python executable to use.
@@ -40,10 +42,10 @@ those separately, then tell QuPath which Python executable to use.
 ## Install Python Package
 
 Create or activate a Python 3.12 environment, then install CIDeconvolve from
-the [Python CLI release](https://github.com/Cellular-Imaging-Amsterdam-UMC/cideconvolve/releases/tag/ci-deconvolve-v3.1.1):
+the [Python CLI release](https://github.com/Cellular-Imaging-Amsterdam-UMC/cideconvolve/releases/tag/ci-deconvolve-v3.1.3):
 
 ```powershell
-python -m pip install "https://github.com/Cellular-Imaging-Amsterdam-UMC/cideconvolve/releases/download/ci-deconvolve-v3.1.1/ci_deconvolve-3.1.1-py3-none-any.whl#sha256=e32ebcdb376c6d7b838cb817713ab4e41ca228168467ce683b759c61b7f4c181"
+python -m pip install "https://github.com/Cellular-Imaging-Amsterdam-UMC/cideconvolve/releases/download/ci-deconvolve-v3.1.3/ci_deconvolve-3.1.3-py3-none-any.whl#sha256=49da2290ca11b6ad58da0a7379ad0a1032b176fd632dc76a4a6389c6c95d86b4"
 ```
 
 Install PyTorch using the command recommended for your system at:
@@ -62,7 +64,7 @@ The output should include:
 
 ```text
 CIDECONVOLVE_OK
-ci_deconvolve=3.1.1
+ci_deconvolve=3.1.3
 ```
 
 or a newer version.
@@ -130,7 +132,7 @@ The output uses the original image name or project name with the suffix _decon. 
 
 ## Metadata
 
-The extension bundles a Python header inspector (`inspect_metadata.py --inspect-metadata input.json output.json`) that runs in the configured ci-deconvolve environment. Use ci-deconvolve 3.1.1, tifffile and zarr. OME-TIFF and OME-Zarr headers provide file metadata. Other local formats use BioIO when available. Missing or unreadable headers are flagged. Check the selection before trusting a fallback, particularly with converted images and multi-series files.
+The extension bundles a Python header inspector (`inspect_metadata.py --inspect-metadata input.json output.json`) that runs in the configured ci-deconvolve environment. Use ci-deconvolve 3.1.3, tifffile and zarr. OME-TIFF and OME-Zarr headers provide file metadata. Other local formats use BioIO when available. Missing or unreadable headers are flagged. Check the selection before trusting a fallback, particularly with converted images and multi-series files.
 
 Automatic uses metadata first. Prefer QuPath selects calibrated QuPath values over file spacing. Require complete metadata is available in standalone mode. In workflows, missing or inconsistent metadata produces a warning and recorded fallback values, including for previously saved strict policies. Manual overrides use the checked settings only. Supply one channel value for all channels or a comma-separated list in channel order. The PSF uses independent X and Y spacing for rectangular pixels. Each axis has its own override. Existing pixelSizeXy presets supply both values until edited. Legacy Overrule image metadata settings still select all overrides.
 
@@ -192,7 +194,7 @@ If validation fails, check:
 - The configured Python executable is the Python from your intended environment.
 - `python -m ci_deconvolve.cli --validate-env` works in a terminal.
 - PyTorch is installed and can import.
-- `ci-deconvolve` is version `3.1.1` or newer.
+- `ci-deconvolve` is version `3.1.3` or newer.
 
 If an OME-Zarr output does not open automatically, inspect the log. QuPath 0.7
 requires compatible NGFF/Zarr metadata; older Python package versions may write

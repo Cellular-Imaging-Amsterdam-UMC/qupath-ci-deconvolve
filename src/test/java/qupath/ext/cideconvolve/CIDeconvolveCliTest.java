@@ -101,7 +101,8 @@ class CIDeconvolveCliTest {
 
     @Test
     void testValidationResultRequiresMarkerAndSuccessCode() {
-        assertTrue(new PythonValidationResult(0, "CIDECONVOLVE_OK\nci_deconvolve=3.1.1\npython=3.12").isValid());
+        assertTrue(new PythonValidationResult(0, "CIDECONVOLVE_OK\nci_deconvolve=3.1.3\npython=3.12").isValid());
+        assertFalse(new PythonValidationResult(0, "CIDECONVOLVE_OK\nci_deconvolve=3.1.2\npython=3.12").isValid());
         assertFalse(new PythonValidationResult(0, "CIDECONVOLVE_OK\nci_deconvolve=3.1.0\npython=3.12").isValid());
         assertFalse(new PythonValidationResult(1, "CIDECONVOLVE_OK\nci_deconvolve=3.1.0").isValid());
         assertFalse(new PythonValidationResult(0, "missing marker").isValid());

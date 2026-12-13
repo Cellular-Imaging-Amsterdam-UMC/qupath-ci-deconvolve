@@ -23,7 +23,12 @@ final class MetadataPlan {
             "pixel_size_x","pixel_size_y","pixel_size_z","excitation_wavelength","emission_wavelength","pinhole_airy_units");
     static final List<String> LABELS = List.of("Microscope","Numerical aperture","Immersion RI","Sample RI",
             "Pixel X (µm)","Pixel Y (µm)","Z spacing (µm)","Excitation (nm)","Emission (nm)","Pinhole (Airy)");
-    record Input(String name, String path, int planes, List<String> channels, Map<String,String> calibration) {}
+    record Input(String name, String path, int planes, List<String> channels, Map<String,String> calibration, String fieldXml) {
+        Input(String name, String path, int planes, List<String> channels, Map<String,String> calibration) {
+            this(name,path,planes,channels,calibration,null);
+        }
+        Input withoutXml() { return new Input(name,path,planes,channels,calibration); }
+    }
     record Header(Map<String,String> values, Map<String,String> sources, List<String> warnings) {}
     record Image(Input input, Header header) {}
     record Row(String key, String image, String qupath, String setting, String used, String source, String origin) {}
@@ -75,8 +80,27 @@ final class MetadataPlan {
                 try { path = Path.of(uri).toString(); } catch (IllegalArgumentException ignored) {}
             }
         }
+        var field = hcsField(server);
+        String fieldXml = null;
+        if (field != null) {
+            path = field.toString();
+            try {
+                var bridge = server.getClass().getClassLoader().loadClass("qupath.ext.cihcs.HcsServerBuilder");
+                fieldXml = (String)bridge.getMethod("acquisitionXml",qupath.lib.images.servers.ImageServer.class).invoke(null,server);
+            } catch (ReflectiveOperationException ignored) { /* Older HCS versions still supply a field path. */ }
+        }
         return new Input(name, path, server.nZSlices(), server.getMetadata().getChannels().stream()
-                .map(c -> c.getName()).toList(), sizes);
+                .map(c -> c.getName()).toList(), sizes,fieldXml);
+    }
+
+    static Path hcsField(qupath.lib.images.servers.ImageServer<?> server) {
+        if (!"CI HCS".equals(server.getServerType()) || server.getURIs().size()!=1) return null;
+        try {
+            var root=Path.of(server.getURIs().iterator().next()).toRealPath();
+            var field=Path.of(java.net.URI.create(server.getPath())).toRealPath();
+            if (!field.equals(root) && field.startsWith(root) && Files.isRegularFile(field.resolve(".zattrs"))) return field;
+        } catch (IllegalArgumentException | IOException ignored) { }
+        return null;
     }
 
     static List<Input> inputs(List<ProjectImageEntry<BufferedImage>> entries, BooleanSupplier cancel) throws Exception {
@@ -123,7 +147,7 @@ final class MetadataPlan {
             var headers = JSON.fromJson(Files.readString(dir.resolve("output.json")), Header[].class);
             if (headers.length != inputs.size()) throw new IOException("Missing image metadata response.");
             var result = new ArrayList<Image>();
-            for (int i=0; i<inputs.size(); i++) result.add(new Image(inputs.get(i), headers[i]));
+            for (int i=0; i<inputs.size(); i++) result.add(new Image(inputs.get(i).withoutXml(), headers[i]));
             return result;
         } finally {
             try (var paths = Files.list(dir)) {

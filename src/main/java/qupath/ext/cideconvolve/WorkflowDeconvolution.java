@@ -67,7 +67,7 @@ public final class WorkflowDeconvolution {
         } catch (java.io.IOException | JsonParseException e) {
             if (cancelled.getAsBoolean()) throw new CancellationException();
             var missing = new MetadataPlan.Header(Map.of(),Map.of(),List.of("Inspection unavailable: "+e.getMessage()));
-            inspected = inputs.stream().map(input -> new MetadataPlan.Image(input,missing)).toList();
+            inspected = inputs.stream().map(input -> new MetadataPlan.Image(input.withoutXml(),missing)).toList();
         }
         var plans = inspected.stream().map(img->MetadataPlan.forRun(img,options)).toList();
         java.nio.file.Files.createDirectories(folder);

@@ -44,6 +44,7 @@ public class CIDeconvolveExtension implements QuPathExtension {
         menu.setGraphic(menuIcon);
         var batch = CiBatch.action(qupath, "CI Deconvolve", WorkflowDeconvolution::configure, WorkflowDeconvolution::run);
         MenuTools.addMenuItems(menu, run, batch, validate, exampleScript, docs);
+        CiGuide.install(qupath, menu);
     }
 
     private static void openExampleScript(QuPathGUI qupath) {

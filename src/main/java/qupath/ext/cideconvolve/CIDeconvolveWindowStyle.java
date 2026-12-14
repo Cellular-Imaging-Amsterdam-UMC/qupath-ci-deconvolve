@@ -26,7 +26,7 @@ final class CIDeconvolveWindowStyle {
         context.setWrapText(true);
         var text = new VBox(4, heading, context);
         HBox.setHgrow(text, Priority.ALWAYS);
-        var header = new HBox(10, CIDeconvolveIcons.iconView(32), text);
+        var header = new HBox(10, CIDeconvolveIcons.iconView(32), text, CiGuide.help());
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("deconvolve-header");
         return header;
